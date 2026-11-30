@@ -10,7 +10,8 @@ import (
 
 	"github.com/flipslidersand-labs/dataguard-rail/internal/alert"
 	"github.com/flipslidersand-labs/dataguard-rail/internal/config"
-	"github.com/flipslidersand-labs/dataguard-rail/internal/engine"
+	"github.com/flipslidersand-labs/dataguard-rail/internal/engine/execrunner"
+	"github.com/flipslidersand-labs/dataguard-rail/internal/engine/grpcclient"
 	"github.com/flipslidersand-labs/dataguard-rail/internal/ingester"
 	"github.com/flipslidersand-labs/dataguard-rail/internal/pipeline"
 	"github.com/flipslidersand-labs/dataguard-rail/internal/scheduler"
@@ -39,7 +40,7 @@ func main() {
 
 // addGrpcTLSFlags は Go↔Rust gRPC チャネルの TLS/mTLS フラグを登録する。
 // ingest / serve の両サブコマンドで共通。
-func addGrpcTLSFlags(f *pflag.FlagSet, tlsCfg *engine.GrpcTLSConfig) {
+func addGrpcTLSFlags(f *pflag.FlagSet, tlsCfg *grpcclient.GrpcTLSConfig) {
 	f.StringVar(&tlsCfg.CAFile, "grpc-tls-ca", "", "dataguard-engine サーバー証明書を検証する CA 証明書 (PEM)")
 	f.StringVar(&tlsCfg.CertFile, "grpc-tls-cert", "", "mTLS 用クライアント証明書 (PEM、--grpc-tls-key と併用)")
 	f.StringVar(&tlsCfg.KeyFile, "grpc-tls-key", "", "mTLS 用クライアント秘密鍵 (PEM、--grpc-tls-cert と併用)")
@@ -54,15 +55,15 @@ type engineRunner interface {
 
 // newEngineRunner は grpcAddr 指定時は gRPC、未指定時は exec の runner を返す。
 // 返す close は呼び出し側で defer する。sqlDir は exec の Analyze 作業ディレクトリ（空可）。
-func newEngineRunner(grpcAddr string, grpcTLS engine.GrpcTLSConfig, engineBin, sqlDir string) (engineRunner, func(), error) {
+func newEngineRunner(grpcAddr string, grpcTLS grpcclient.GrpcTLSConfig, engineBin, sqlDir string) (engineRunner, func(), error) {
 	if grpcAddr != "" {
-		gr, err := engine.NewGrpc(grpcAddr, grpcTLS)
+		gr, err := grpcclient.NewGrpc(grpcAddr, grpcTLS)
 		if err != nil {
 			return nil, nil, err
 		}
 		return gr, func() { _ = gr.Close() }, nil
 	}
-	er := engine.New(engineBin)
+	er := execrunner.New(engineBin)
 	er.SQLDir = sqlDir
 	return er, func() {}, nil
 }
@@ -85,7 +86,7 @@ func newIngestCmd() *cobra.Command {
 		grpcAddr   string
 		tmpDir     string
 		daemon     bool
-		grpcTLS    engine.GrpcTLSConfig
+		grpcTLS    grpcclient.GrpcTLSConfig
 	)
 	cmd := &cobra.Command{
 		Use:   "ingest",
@@ -116,7 +117,7 @@ func newIngestCmd() *cobra.Command {
 	f.StringVar(&configPath, "config", "sources.yaml", "データソース定義 YAML")
 	f.StringVar(&rulesPath, "rules", "rules.yaml", "品質ルール YAML")
 	f.StringVar(&dbPath, "db", "data/violations", "BadgerDB のパス")
-	f.StringVar(&engineBin, "engine-bin", engine.DefaultBin, "dataguard-engine バイナリのパス（--grpc-addr 未指定時）")
+	f.StringVar(&engineBin, "engine-bin", execrunner.DefaultBin, "dataguard-engine バイナリのパス（--grpc-addr 未指定時）")
 	f.StringVar(&grpcAddr, "grpc-addr", "", "dataguard-engine gRPC アドレス（例: localhost:50051）")
 	f.StringVar(&tmpDir, "tmp", "", "一時 CSV の出力先 (既定: OS の一時ディレクトリ)")
 	f.BoolVar(&daemon, "daemon", false, "sources.yaml の schedule に従って定期実行するデーモンモード")
@@ -124,7 +125,7 @@ func newIngestCmd() *cobra.Command {
 	return cmd
 }
 
-func runIngest(configPath, rulesPath, dbPath, engineBin, grpcAddr, tmpDir, otelEndpoint, slackWebhook string, grpcTLS engine.GrpcTLSConfig) error {
+func runIngest(configPath, rulesPath, dbPath, engineBin, grpcAddr, tmpDir, otelEndpoint, slackWebhook string, grpcTLS grpcclient.GrpcTLSConfig) error {
 	ctx := context.Background()
 	log, _ := zap.NewProduction()
 	defer func() { _ = log.Sync() }()
@@ -176,7 +177,7 @@ func runIngest(configPath, rulesPath, dbPath, engineBin, grpcAddr, tmpDir, otelE
 	return err
 }
 
-func runDaemon(configPath, rulesPath, dbPath, engineBin, grpcAddr, tmpDir, otelEndpoint, slackWebhook string, grpcTLS engine.GrpcTLSConfig) error {
+func runDaemon(configPath, rulesPath, dbPath, engineBin, grpcAddr, tmpDir, otelEndpoint, slackWebhook string, grpcTLS grpcclient.GrpcTLSConfig) error {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 	log, _ := zap.NewProduction()
@@ -268,7 +269,7 @@ func newServeCmd() *cobra.Command {
 		tlsCert    string
 		tlsKey     string
 		sqlDir     string
-		grpcTLS    engine.GrpcTLSConfig
+		grpcTLS    grpcclient.GrpcTLSConfig
 	)
 	cmd := &cobra.Command{
 		Use:   "serve",
@@ -305,7 +306,7 @@ DATAGUARD_ALLOW_INSECURE=1 を設定する。`,
 	f := cmd.Flags()
 	f.StringVar(&addr, "addr", defaultServeAddr, "リッスンアドレス（ループバック外は TLS か DATAGUARD_ALLOW_INSECURE=1 が必要）")
 	f.StringVar(&dbPath, "db", "data/violations", "BadgerDB のパス")
-	f.StringVar(&engineBin, "engine-bin", engine.DefaultBin, "dataguard-engine バイナリのパス（--grpc-addr 未指定時）")
+	f.StringVar(&engineBin, "engine-bin", execrunner.DefaultBin, "dataguard-engine バイナリのパス（--grpc-addr 未指定時）")
 	f.StringVar(&grpcAddr, "grpc-addr", "", "dataguard-engine gRPC アドレス（例: localhost:50051）")
 	f.StringVar(&apiKey, "api-key", "", "API 認証キー（非推奨: 引数はプロセス一覧に見える。--api-key-file か環境変数 "+envAPIKey+" を使う）")
 	f.StringVar(&apiKeyFile, "api-key-file", "", "API 認証キーを記載したファイル")
@@ -331,7 +332,7 @@ func checkAPIKeyRequirement(apiKey, allowInsecureEnv string) error {
 	return nil
 }
 
-func runServe(addr, dbPath, engineBin, grpcAddr, otelEndpoint, slackWebhook, apiKey, tlsCert, tlsKey, sqlDir string, grpcTLS engine.GrpcTLSConfig) error {
+func runServe(addr, dbPath, engineBin, grpcAddr, otelEndpoint, slackWebhook, apiKey, tlsCert, tlsKey, sqlDir string, grpcTLS grpcclient.GrpcTLSConfig) error {
 	ctx := context.Background()
 	log, _ := zap.NewProduction()
 	defer func() { _ = log.Sync() }()
@@ -339,7 +340,7 @@ func runServe(addr, dbPath, engineBin, grpcAddr, otelEndpoint, slackWebhook, api
 	if err := checkListenPolicy(addr, tlsCert, tlsKey, os.Getenv(envAllowInsecure)); err != nil {
 		return err
 	}
-	if tlsCert == "" && !engine.IsLoopbackAddr(addr) {
+	if tlsCert == "" && !grpcclient.IsLoopbackAddr(addr) {
 		log.Warn("ループバック外に TLS なし(平文)で公開します。DATAGUARD_ALLOW_INSECURE=1 が指定されています", zap.String("addr", addr))
 	}
 	if err := checkAPIKeyRequirement(apiKey, os.Getenv(envAllowInsecure)); err != nil {
