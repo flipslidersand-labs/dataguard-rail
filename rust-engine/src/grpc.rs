@@ -3,7 +3,7 @@ use anyhow::Context;
 use std::time::Duration;
 use tonic::{Request, Response, Status};
 
-/// go-ingestion 側の `DefaultRPCTimeout`（internal/engine/grpc_client.go）と揃える。
+/// go-ingestion 側の `DefaultRPCTimeout`（internal/engine/grpcclient/grpc_client.go）と揃える。
 /// クライアントが deadline を付けない呼び出しでも、サーバー側でブロッキング処理が
 /// 無期限に CPU/IO を占有し続けないよう上限を設ける。
 const SERVER_SIDE_TIMEOUT: Duration = Duration::from_secs(5 * 60);
