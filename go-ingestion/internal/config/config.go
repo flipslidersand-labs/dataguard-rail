@@ -4,6 +4,7 @@ package config
 import (
 	"fmt"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/robfig/cron/v3"
@@ -82,6 +83,10 @@ func Load(path string) (*Config, error) {
 func (d *DataSource) validate() error {
 	if d.Name == "" {
 		return fmt.Errorf("source: name が必須です")
+	}
+	// name は BadgerDB キー violation:<table>:<id> の table になるため ':' は禁止。
+	if strings.Contains(d.Name, ":") {
+		return fmt.Errorf("source %q: name に ':' は使えません", d.Name)
 	}
 	switch d.Type {
 	case CSV, JSONL:

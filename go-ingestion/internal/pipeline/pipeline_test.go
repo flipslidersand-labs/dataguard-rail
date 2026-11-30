@@ -92,6 +92,30 @@ func TestRunPostgresSource(t *testing.T) {
 	}
 }
 
+// TestRunSetsViolationTableToSourceName は #284: 保存される Violation.Table が
+// engine (一時 CSV の file_stem) 由来ではなくソース名になることを確認する。
+func TestRunSetsViolationTableToSourceName(t *testing.T) {
+	cfg := &config.Config{Sources: []config.DataSource{
+		{Name: "orders", Type: config.Postgres, DSN: "x", Query: "SELECT 1"},
+	}}
+	loader := fakeLoader{ds: &ingester.Dataset{
+		Headers: []string{"id", "price"},
+		Rows:    [][]string{{"1", "-1"}},
+	}}
+	saver := &fakeSaver{}
+
+	// fakeChecker は Table: "products" を返す (= engine が決めたランダムな名前の代役)。
+	if _, err := Run(context.Background(), cfg, "rules.yaml", t.TempDir(), loader, &fakeChecker{}, saver, nil, nil); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if len(saver.saved) != 1 {
+		t.Fatalf("want 1 saved violation, got %d", len(saver.saved))
+	}
+	if got := saver.saved[0].Table; got != "orders" {
+		t.Errorf("saved Table = %q, want source name %q", got, "orders")
+	}
+}
+
 // failingNotifier は常にエラーを返す alert.Notifier のテスト実装。
 type failingNotifier struct{}
 
