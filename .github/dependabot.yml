@@ -17,6 +17,12 @@ updates:
     open-pull-requests-limit: 5
     commit-message:
       prefix: "chore(deps)"
+    # otel/* は sdk と api が同じ版でないとビルドが通らない(#159)
+    groups:
+      opentelemetry:
+        patterns:
+          - "go.opentelemetry.io/otel"
+          - "go.opentelemetry.io/otel/*"
 
   # Cargo (rust-engine)
   - package-ecosystem: "cargo"
@@ -26,3 +32,11 @@ updates:
     open-pull-requests-limit: 5
     commit-message:
       prefix: "chore(deps)"
+    # tonic / tonic-prost / tonic-prost-build / prost は揃えて更新する(#159、PR#197)
+    groups:
+      tonic-prost:
+        patterns:
+          - "tonic"
+          - "tonic-*"
+          - "prost"
+          - "prost-*"
