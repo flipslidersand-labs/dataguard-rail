@@ -36,16 +36,25 @@ type DefaultLoader struct{}
 
 // Load は src.Type に応じて Dataset を返す。
 func (DefaultLoader) Load(ctx context.Context, src config.DataSource) (*ingester.Dataset, error) {
-	switch src.Type {
-	case config.CSV:
-		return ingester.LoadCSV(src.Path)
-	case config.JSONL:
-		return ingester.LoadJSONL(src.Path)
-	case config.Postgres:
-		return ingester.LoadPostgres(ctx, src.DSN, src.Query, src.EffectiveQueryTimeout())
-	default:
+	load, ok := loaders[src.Type]
+	if !ok {
 		return nil, fmt.Errorf("未対応の source type %q", src.Type)
 	}
+	return load(ctx, src)
+}
+
+// loaders は SourceType ごとの読み込み処理。キー集合が config.AllSourceTypes()
+// と一致することは registry_test.go で検証される。
+var loaders = map[config.SourceType]func(context.Context, config.DataSource) (*ingester.Dataset, error){
+	config.CSV: func(_ context.Context, src config.DataSource) (*ingester.Dataset, error) {
+		return ingester.LoadCSV(src.Path)
+	},
+	config.JSONL: func(_ context.Context, src config.DataSource) (*ingester.Dataset, error) {
+		return ingester.LoadJSONL(src.Path)
+	},
+	config.Postgres: func(ctx context.Context, src config.DataSource) (*ingester.Dataset, error) {
+		return ingester.LoadPostgres(ctx, src.DSN, src.Query, src.EffectiveQueryTimeout())
+	},
 }
 
 // Result はソースごとの取込み結果。Err が非nilの場合、そのソースの処理は

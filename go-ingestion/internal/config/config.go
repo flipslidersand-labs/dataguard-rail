@@ -22,6 +22,12 @@ const (
 	Postgres SourceType = "postgres"
 )
 
+// AllSourceTypes は対応している全 SourceType を返す。種別を追加するときは
+// ここにも追加すること (pipeline 側のローダ登録との一致がテストで検証される)。
+func AllSourceTypes() []SourceType {
+	return []SourceType{CSV, JSONL, Postgres}
+}
+
 // DefaultQueryTimeout は QueryTimeout 未指定時のデフォルト値。
 const DefaultQueryTimeout = 30 * time.Second
 

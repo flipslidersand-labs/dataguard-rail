@@ -122,9 +122,16 @@ openssl x509 -req -in server.csr -CA ca.crt -CAkey ca.key -CAcreateserial \
 # (mTLS を使う場合) Go 側のクライアント証明書
 openssl req -newkey rsa:2048 -nodes -keyout client.key -out client.csr \
   -subj "/CN=go-ingestion"
+printf 'basicConstraints=CA:FALSE\nextendedKeyUsage=clientAuth\n' > client.ext
 openssl x509 -req -in client.csr -CA ca.crt -CAkey ca.key -CAcreateserial \
-  -out client.crt -days 365
+  -out client.crt -days 365 -extfile client.ext
+
+# 確認: すべて "Version: 3" であること（rustls は X.509 v1 を UnsupportedCertVersion で拒否する）
+for c in ca server client; do openssl x509 -in "$c.crt" -noout -text | grep -m1 Version; done
 ```
+
+手順は OpenSSL 3.0 以降が前提です（`-copy_extensions` は 3.0 で追加）。既存の証明書を使う場合も、
+上の確認で v1 が出たら拡張付きで再発行してください。
 
 ```bash
 # 1. TLS（--tls-client-ca を付けると mTLS = クライアント証明書必須）
