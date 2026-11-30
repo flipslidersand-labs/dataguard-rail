@@ -51,6 +51,7 @@ func TestLoadRejectsInvalid(t *testing.T) {
 		"pg missing dsn":   "sources:\n  - name: x\n    type: postgres\n    query: q\n",
 		"unknown type":     "sources:\n  - name: x\n    type: kafka\n",
 		"no name":          "sources:\n  - type: csv\n    path: p\n",
+		"name with colon":  "sources:\n  - name: \"a:b\"\n    type: csv\n    path: p\n",
 		"bad schedule":     "sources:\n  - name: x\n    type: csv\n    path: p\n    schedule: \"not-a-cron\"\n",
 	}
 	for name, body := range cases {

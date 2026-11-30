@@ -121,6 +121,10 @@ func process(ctx context.Context, src config.DataSource, rulesPath, tmpDir strin
 	if err != nil {
 		return 0, err
 	}
+	// engine は一時 CSV の file_stem を table にするため、ソース名で上書きする (#284)。
+	for i := range violations {
+		violations[i].Table = src.Name
+	}
 	if err := saver.SaveViolations(violations); err != nil {
 		return 0, err
 	}
