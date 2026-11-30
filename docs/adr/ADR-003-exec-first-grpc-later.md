@@ -29,6 +29,6 @@ gRPC 統合を実装した。`exec` は後方互換として維持する。
 
 - `proto/dataguard.proto`: `Analyze` / `Check` RPC を定義
 - Rust 側: tonic サーバー (`dataguard-engine serve --addr [::1]:50051`)
-- Go 側: `engine.GrpcRunner` が `Checker` / `server.Runner` interface を満たす
+- Go 側: `grpcclient.GrpcRunner` が `Checker` / `server.Runner` interface を満たす
 - `--grpc-addr` フラグで切り替え（空 = exec、非空 = gRPC）
 - exec fallback は維持（開発・テスト用途）
