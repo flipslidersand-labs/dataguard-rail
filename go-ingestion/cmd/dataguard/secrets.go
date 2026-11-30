@@ -5,7 +5,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/flipslidersand-labs/dataguard-rail/internal/engine"
+	"github.com/flipslidersand-labs/dataguard-rail/internal/engine/grpcclient"
 	"go.uber.org/zap"
 )
 
@@ -53,12 +53,12 @@ func resolveSecret(log *zap.Logger, flagName, argVal, filePath, envVal string) (
 //   - ループバックなら TLS なしでよい。
 //   - ループバック外で TLS が無い場合は、allowInsecureEnv が "1" のときだけ許可する。
 //
-// ループバックの判定は gRPC クライアントと同じ engine.IsLoopbackAddr を使う。
+// ループバックの判定は gRPC クライアントと同じ grpcclient.IsLoopbackAddr を使う。
 func checkListenPolicy(addr, tlsCert, tlsKey, allowInsecureEnv string) error {
 	if (tlsCert == "") != (tlsKey == "") {
 		return fmt.Errorf("--tls-cert と --tls-key は併用してください")
 	}
-	if tlsCert != "" || engine.IsLoopbackAddr(addr) {
+	if tlsCert != "" || grpcclient.IsLoopbackAddr(addr) {
 		return nil
 	}
 	if allowInsecureEnv != "1" {
