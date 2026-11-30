@@ -1,4 +1,4 @@
-package engine
+package grpcclient
 
 import (
 	"context"
@@ -10,6 +10,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/flipslidersand-labs/dataguard-rail/internal/engine"
 	"github.com/flipslidersand-labs/dataguard-rail/internal/model"
 	"github.com/flipslidersand-labs/dataguard-rail/internal/pb"
 	"google.golang.org/grpc"
@@ -30,6 +31,8 @@ const (
 	// Postgres 結果由来の violations_json が超過しうるため引き上げる。
 	MaxMsgSize = 64 << 20 // 64MiB
 )
+
+var _ engine.Runner = (*GrpcRunner)(nil)
 
 // GrpcRunner は dataguard-engine gRPC サーバーに接続するクライアント。
 // exec 版の Runner と同じ interface を満たす。
