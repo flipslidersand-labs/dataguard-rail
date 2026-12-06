@@ -143,6 +143,9 @@ func runIngest(configPath, rulesPath, dbPath, engineBin, grpcAddr, tmpDir, otelE
 	if err != nil {
 		return err
 	}
+	for _, w := range cfg.Warnings {
+		log.Warn(w)
+	}
 	td, err := ingester.TempDir(tmpDir)
 	if err != nil {
 		return err
@@ -195,6 +198,9 @@ func runDaemon(configPath, rulesPath, dbPath, engineBin, grpcAddr, tmpDir, otelE
 	cfg, err := config.Load(configPath)
 	if err != nil {
 		return err
+	}
+	for _, w := range cfg.Warnings {
+		log.Warn(w)
 	}
 	td, err := ingester.TempDir(tmpDir)
 	if err != nil {
