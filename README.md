@@ -1,5 +1,9 @@
 # DataGuard Rail
 
+> **Moved / 移転しました (2026-12-06)**
+> This repository is archived. Development continues in the owner's private language-learning monorepo, under `dataguard-rail/` (history preserved). Issues and PRs here are no longer handled.
+> このリポジトリは archive 済みです。開発は所有者の非公開の言語学習用モノレポの `dataguard-rail/` に移しました(履歴は引き継ぎ済み)。ここの Issue・PR は今後扱いません。
+
 Release type: `service`
 
 Real-time data quality checking and column lineage tracking platform (Rust engine + Go ingestion layer).
