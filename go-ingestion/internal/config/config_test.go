@@ -63,6 +63,41 @@ func TestLoadRejectsInvalid(t *testing.T) {
 	}
 }
 
+func TestLoadWarnsOnIrrelevantFields(t *testing.T) {
+	cases := []struct {
+		name, body, wantField string
+	}{
+		{"csv with dsn", "sources:\n  - name: x\n    type: csv\n    path: p\n    dsn: d\n", "dsn"},
+		{"jsonl with query", "sources:\n  - name: x\n    type: jsonl\n    path: p\n    query: q\n", "query"},
+		{"postgres with path", "sources:\n  - name: x\n    type: postgres\n    dsn: d\n    query: q\n    path: p\n", "path"},
+		{"csv with query_timeout", "sources:\n  - name: x\n    type: csv\n    path: p\n    query_timeout: 5s\n", "query_timeout"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			cfg, err := Load(writeTemp(t, c.body))
+			if err != nil {
+				t.Fatalf("警告はエラーにしない: %v", err)
+			}
+			if len(cfg.Warnings) != 1 || !strings.Contains(cfg.Warnings[0], c.wantField) || !strings.Contains(cfg.Warnings[0], `"x"`) {
+				t.Errorf("警告 1 件 (%s) を期待: %v", c.wantField, cfg.Warnings)
+			}
+		})
+	}
+}
+
+func TestLoadNoWarningsForValidCombinations(t *testing.T) {
+	body := "sources:\n  - name: a\n    type: csv\n    path: p\n    schedule: \"0 * * * *\"\n" +
+		"  - name: b\n    type: jsonl\n    path: p\n" +
+		"  - name: c\n    type: postgres\n    dsn: d\n    query: q\n    query_timeout: 5s\n"
+	cfg, err := Load(writeTemp(t, body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cfg.Warnings) != 0 {
+		t.Errorf("警告なしを期待: %v", cfg.Warnings)
+	}
+}
+
 func TestLoadValidSchedule(t *testing.T) {
 	// schedule が正しい cron 書式であれば Load が成功することを確認する。
 	p := writeTemp(t, `
